@@ -39,7 +39,10 @@ class TestSearchUsersService(TestCase):
         search_results = UserServices.search_users_for_mention(test_data)
 
         # Assert
-        self.assertEqual(search_results.count(), 0)
+        self.assertEqual(
+            list(search_results.values_list("full_name", flat=True)),
+            ["Bernard Smythe", "Bob The Builder", "Jerome The Jerome", "Kate Spade"],
+        )
 
     def test_search_users_invalid_input(self):
 

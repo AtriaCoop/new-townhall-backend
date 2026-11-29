@@ -182,8 +182,7 @@ class UserServices:
 
     def search_users_for_mention(query: str) -> QuerySet[User]:
 
-        if not query or not isinstance(query, str):
-            # Return empty QuerySet
+        if not isinstance(query, str):
             return User.objects.none()
 
         # Normalize input to remove white spaces and convert to lowercase

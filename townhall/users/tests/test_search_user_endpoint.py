@@ -68,4 +68,7 @@ class TestSearchUserEndpoint(TestCase):
         results = response.data["search_results"]
 
         # Assert
-        self.assertEqual(len(results), 0)
+        self.assertEqual(
+            [result["full_name"] for result in results],
+            ["Bernard Smythe", "Bob The Builder", "Jerome The Jerome", "Kate Spade"],
+        )
