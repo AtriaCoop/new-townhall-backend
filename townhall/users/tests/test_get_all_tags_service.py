@@ -13,9 +13,16 @@ class GetTagsGivenPrefixTests(TestCase):
 
     def test_get_all_tags(self):
         result = UserServices.get_all_tags()
-        self.assertEqual(result, ["python", "pytorch", "django"])
+
+        self.assertQuerySetEqual(
+            result,
+            ["django", "python", "pytorch"],
+            transform=lambda tag: tag.name,
+        )
 
     def test_get_all_tags_empty(self):
-        Tag.objects.all().delete()  # clears the table
+        Tag.objects.all().delete()
+
         result = UserServices.get_all_tags()
-        self.assertEqual(result, [])
+
+        self.assertEqual(result.count(), 0)
