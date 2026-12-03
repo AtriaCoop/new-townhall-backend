@@ -6,6 +6,7 @@ from users.services import UserServices
 class GetTagsGivenPrefixTests(TestCase):
 
     def setUp(self):
+        # Create some sample tags in the test database
         Tag.objects.create(name="python")
         Tag.objects.create(name="pytorch")
         Tag.objects.create(name="django")
