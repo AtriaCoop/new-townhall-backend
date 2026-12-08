@@ -226,7 +226,7 @@ class ChatViewSet(viewsets.ModelViewSet):
                 )
 
             try:
-                chat = Chat.objects.get(id=chat_id)
+                chat = ChatServices.get_chat(chat_id)
             except (Chat.DoesNotExist, ValueError, TypeError):
                 return Response(
                     {"success": False, "error": "Chat not found"},
