@@ -3,10 +3,7 @@ from rest_framework import viewsets, status
 from rest_framework.decorators import action, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from html import escape
-from urllib.parse import urlencode
 
-from users.models import User
 from .serializers import (
     ChatSerializer,
     MessageSerializer,
@@ -15,7 +12,13 @@ from .serializers import (
     MessageStatusSerializer,
 )
 from posts.views import PostViewSet
-from .services import ChatServices, MessageServices, ReactionServices
+from .services import (
+    ChatServices,
+    DirectMessageChatNotFound,
+    DirectMessageNotParticipant,
+    MessageServices,
+    ReactionServices,
+)
 from .types import (
     CreateChatData,
     CreateMessageData,
@@ -26,9 +29,6 @@ from django.utils import timezone
 from .models import Chat, Message, GroupMessage, ChatReadStatus
 from channels.layers import get_channel_layer
 from asgiref.sync import async_to_sync
-from sendgrid import SendGridAPIClient
-from sendgrid.helpers.mail import Mail
-from django.conf import settings
 import logging
 
 
@@ -212,160 +212,20 @@ class ChatViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=["post"], url_path="direct-message")
     @permission_classes([IsAuthenticated])
     def create_direct_message(self, request):
-        try:
-            user = request.user
-            chat_id = request.data.get("chat_id")
-            content = request.data.get("content", "")
-            image = request.FILES.get("image_content")
-
-            # Validate the chat ID
-            if not chat_id:
-                return Response(
-                    {"success": False, "error": "chat_id is required"},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-            try:
-                chat = ChatServices.get_chat(chat_id)
-            except (Chat.DoesNotExist, ValueError, TypeError):
-                return Response(
-                    {"success": False, "error": "Chat not found"},
-                    status=status.HTTP_404_NOT_FOUND,
-                )
-
-            # Ensure the sender belongs to this chat
-            if not chat.participants.filter(id=user.id).exists():
-                return Response(
-                    {
-                        "success": False,
-                        "error": "You are not a participant in this chat.",
-                    },
-                    status=status.HTTP_403_FORBIDDEN,
-                )
-
-            # Create the message
-            message = Message.objects.create(
-                user=user,
-                chat=chat,
-                content=content,
-                image_content=image,
+        chat_id = request.data.get("chat_id")
+        if not chat_id:
+            return Response(
+                {"success": False, "error": "chat_id is required"},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
-            # Unhide the chat for its participants
-            chat.hidden_by.clear()
-
-            # Broadcast the message to chat participants
-            participant_ids = list(chat.participants.values_list("id", flat=True))
-            channel_layer = get_channel_layer()
-
-            if channel_layer:
-                for pid in participant_ids:
-                    try:
-                        async_to_sync(channel_layer.group_send)(
-                            f"user_{pid}",
-                            {
-                                "type": "user_message",
-                                "chat_id": chat.id,
-                                "message": content,
-                                "sender": user.id,
-                                "full_name": user.full_name,
-                                "timestamp": message.sent_at.isoformat(),
-                                "message_id": message.id,
-                                "status": message.status,
-                                "profile_image": (
-                                    user.profile_image.url
-                                    if user.profile_image
-                                    else None
-                                ),
-                            },
-                        )
-                    except Exception as broadcast_error:
-                        print(
-                            f"Failed to broadcast message to user {pid}: "
-                            f"{broadcast_error}"
-                        )
-
-            # Build the login URL after chat has been retrieved
-            frontend_url = settings.FRONTEND_URL.rstrip("/")
-            # next_url = (
-            #     f"/DirectMessagesPage?chat_id={chat.id}"
-            #     f"&recipient_id={recipient.id}"
-            # )
-
-            # login_url = (
-            #     f"{frontend_url}/LandingPage?"
-            #     + urlencode(
-            #         {
-            #             "mode": "login",
-            #             "next": next_url,
-            #         }
-            #     )
-            # )
-
-            # Send a separate email to each eligible recipient
-            for pid in participant_ids:
-                if pid == user.id:
-                    continue
-
-                try:
-                    recipient = User.objects.get(id=pid)
-
-                    if not recipient.is_notification_enabled or not recipient.email:
-                        continue
-                    next_url = (
-                        f"/DirectMessagesPage?chat_id={chat.id}"
-                        f"&recipient_id={recipient.id}"
-                    )
-
-                    login_url = f"{frontend_url}/LandingPage?" + urlencode(
-                        {
-                            "mode": "login",
-                            "next": next_url,
-                        }
-                    )
-
-                    safe_name = escape(user.full_name or "Someone")
-                    safe_recipient = escape(recipient.full_name or "")
-                    safe_content = escape(message.content or "")
-                    safe_url = escape(login_url, quote=True)
-
-                    email = Mail(
-                        from_email=settings.DEFAULT_FROM_EMAIL,
-                        to_emails=recipient.email,
-                        subject=(f"New message from " f"{user.full_name or 'Someone'}"),
-                        plain_text_content=(
-                            f"Hi {recipient.full_name or ''},\n\n"
-                            f"{user.full_name or 'Someone'} sent you "
-                            f"a new message:\n\n"
-                            f"{message.content or ''}\n\n"
-                            f"Log in to Townhall to reply:\n"
-                            f"{login_url}"
-                        ),
-                        html_content=(
-                            f"<p>Hi {safe_recipient},</p>"
-                            f"<p><strong>{safe_name}</strong> sent you "
-                            f"a new message:</p>"
-                            f"<blockquote>{safe_content}</blockquote>"
-                            f'<p><a href="{safe_url}">'
-                            f"Log in to Townhall and reply"
-                            f"</a></p>"
-                        ),
-                    )
-
-                    sg = SendGridAPIClient(settings.SENDGRID_API_KEY)
-                    email_response = sg.send(email)
-
-                    print(
-                        f"DM notification email sent to {recipient.email}. "
-                        f"SendGrid status: {email_response.status_code}"
-                    )
-
-                except Exception as email_error:
-                    # Email failures should not prevent the message
-                    # from being saved or returned.
-                    print(
-                        f"Failed to send notification to user {pid}: " f"{email_error}"
-                    )
+        try:
+            message = MessageServices.create_direct_message(
+                user=request.user,
+                chat_id=chat_id,
+                content=request.data.get("content", ""),
+                image_content=request.FILES.get("image_content"),
+            )
 
             return Response(
                 {
@@ -390,10 +250,19 @@ class ChatViewSet(viewsets.ModelViewSet):
                 },
                 status=status.HTTP_201_CREATED,
             )
-
-        except Exception as e:
+        except DirectMessageChatNotFound as exc:
             return Response(
-                {"success": False, "error": str(e)},
+                {"success": False, "error": str(exc)},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        except DirectMessageNotParticipant as exc:
+            return Response(
+                {"success": False, "error": str(exc)},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        except Exception as exc:
+            return Response(
+                {"success": False, "error": str(exc)},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
