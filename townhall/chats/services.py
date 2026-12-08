@@ -1,8 +1,17 @@
+import logging
 import typing
+from html import escape
+from typing import Optional
+from urllib.parse import urlencode
 
+from asgiref.sync import async_to_sync
+from channels.layers import get_channel_layer
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db.models import QuerySet
-from typing import Optional
+from django.utils import timezone
+from sendgrid import SendGridAPIClient
+from sendgrid.helpers.mail import Mail
 
 from posts.services import ReactionServices as PostReactionServices
 from users.models import User
@@ -15,6 +24,17 @@ from .types import (
     ToggleMessageReactionData,
     UpdateMessageData,
 )
+
+
+logger = logging.getLogger(__name__)
+
+
+class DirectMessageChatNotFound(Exception):
+    pass
+
+
+class DirectMessageNotParticipant(Exception):
+    pass
 
 
 class ChatServices:
@@ -113,6 +133,120 @@ class MessageServices:
             return message
         except ValidationError:
             raise
+
+    @staticmethod
+    def create_direct_message(
+        user: User,
+        chat_id: int,
+        content: str,
+        image_content=None,
+    ) -> Message:
+        try:
+            chat = ChatDao.get_chat(id=chat_id)
+        except (Chat.DoesNotExist, ValueError, TypeError):
+            raise DirectMessageChatNotFound("Chat not found")
+
+        if not chat.participants.filter(id=user.id).exists():
+            raise DirectMessageNotParticipant("You are not a participant in this chat.")
+
+        message = MessageDao.create_message(
+            create_message_data=CreateMessageData(
+                user_id=user.id,
+                chat_id=chat.id,
+                content=content,
+                image_content=image_content,
+                sent_at=timezone.now(),
+            )
+        )
+
+        chat.hidden_by.clear()
+        participant_ids = list(chat.participants.values_list("id", flat=True))
+
+        channel_layer = get_channel_layer()
+        if channel_layer:
+            for participant_id in participant_ids:
+                try:
+                    async_to_sync(channel_layer.group_send)(
+                        f"user_{participant_id}",
+                        {
+                            "type": "user_message",
+                            "chat_id": chat.id,
+                            "message": content,
+                            "sender": user.id,
+                            "full_name": user.full_name,
+                            "timestamp": message.sent_at.isoformat(),
+                            "message_id": message.id,
+                            "status": message.status,
+                            "profile_image": (
+                                user.profile_image.url if user.profile_image else None
+                            ),
+                        },
+                    )
+                except Exception as broadcast_error:
+                    logger.error(
+                        "Failed to broadcast direct message to user %s: %s",
+                        participant_id,
+                        broadcast_error,
+                    )
+
+        frontend_url = settings.FRONTEND_URL.rstrip("/")
+        for participant_id in participant_ids:
+            if participant_id == user.id:
+                continue
+
+            try:
+                recipient = User.objects.get(id=participant_id)
+                if not recipient.is_notification_enabled or not recipient.email:
+                    continue
+
+                next_url = (
+                    f"/DirectMessagesPage?chat_id={chat.id}"
+                    f"&recipient_id={recipient.id}"
+                )
+                login_url = f"{frontend_url}/LandingPage?" + urlencode(
+                    {"mode": "login", "next": next_url}
+                )
+
+                sender_name = user.full_name or "Someone"
+                recipient_name = recipient.full_name or ""
+                safe_name = escape(sender_name)
+                safe_recipient = escape(recipient_name)
+                safe_content = escape(message.content or "")
+                safe_url = escape(login_url, quote=True)
+
+                email = Mail(
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    to_emails=recipient.email,
+                    subject=f"New message from {sender_name}",
+                    plain_text_content=(
+                        f"Hi {recipient_name},\n\n"
+                        f"{sender_name} sent you a new message:\n\n"
+                        f"{message.content or ''}\n\n"
+                        f"Log in to Townhall to reply:\n{login_url}"
+                    ),
+                    html_content=(
+                        f"<p>Hi {safe_recipient},</p>"
+                        f"<p><strong>{safe_name}</strong> sent you a new message:</p>"
+                        f"<blockquote>{safe_content}</blockquote>"
+                        f'<p><a href="{safe_url}">Log in to Townhall and reply</a></p>'
+                    ),
+                )
+
+                sendgrid = SendGridAPIClient(settings.SENDGRID_API_KEY)
+                email_response = sendgrid.send(email)
+                logger.info(
+                    "DM notification email sent to %s. SendGrid status: %s",
+                    recipient.email,
+                    email_response.status_code,
+                )
+            except Exception as email_error:
+                logger.error(
+                    "Failed to send notification to user %s: %s",
+                    participant_id,
+                    email_error,
+                )
+
+        return message
 
     @staticmethod
     def get_message(id: int) -> typing.Optional[Message]:
