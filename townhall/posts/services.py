@@ -177,6 +177,7 @@ class PostServices:
         PostServices._validate_tags(update_post_data.tags)
 
         if update_post_data.mentioned_user_ids is None:
+            MentionServices.delete_all_mentions(post_id=id)
             return PostDao.update_post(id=id, post_data=update_post_data)
 
         with transaction.atomic():

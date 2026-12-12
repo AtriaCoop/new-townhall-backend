@@ -68,7 +68,7 @@ class PostMentionUpdateEndpointTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(Mention.objects.filter(post=self.post).exists())
 
-    def test_patch_without_mentioned_user_ids_keeps_mentions(self):
+    def test_patch_without_mentioned_user_ids_clears_existing_mentions(self):
         mention = Mention.objects.create(post=self.post, mentioned_user=self.first_user)
 
         response = self.client.patch(
@@ -76,7 +76,18 @@ class PostMentionUpdateEndpointTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(Mention.objects.filter(pk=mention.pk).exists())
+        self.assertFalse(Mention.objects.filter(post=self.post).exists())
+        self.assertFalse(Mention.objects.filter(pk=mention.pk).exists())
+
+    def test_patch_without_mentioned_user_ids_keeps_post_without_mentions(self):
+        self.assertFalse(Mention.objects.filter(post=self.post).exists())
+
+        response = self.client.patch(
+            f"/post/{self.post.id}/", {"content": "Edited text"}, format="json"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Mention.objects.filter(post=self.post).exists())
 
     def test_non_owner_cannot_update_mentions(self):
         other_user = User.objects.create(email="other@example.com")

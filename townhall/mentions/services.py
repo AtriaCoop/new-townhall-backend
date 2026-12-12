@@ -41,3 +41,10 @@ class MentionServices:
             raise ValidationError(
                 "The post or one or more mentioned users do not exist."
             ) from exc
+
+    @staticmethod
+    def delete_all_mentions(post_id: int):
+        try:
+            MentionDao.delete_all_mentions(post_id)
+        except Post.DoesNotExist as exc:
+            raise ValidationError("The post does not exist.") from exc
