@@ -4,7 +4,7 @@ from urllib.parse import urlparse, urljoin
 import requests
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.forms import ValidationError
 import typing
 
@@ -176,7 +176,17 @@ class PostServices:
         # Validate tags for the post
         PostServices._validate_tags(update_post_data.tags)
 
-        post = PostDao.update_post(id=id, post_data=update_post_data)
+        if update_post_data.mentioned_user_ids is None:
+            return PostDao.update_post(id=id, post_data=update_post_data)
+
+        with transaction.atomic():
+            post = PostDao.update_post(id=id, post_data=update_post_data)
+            MentionServices.set_mentions(
+                CreateMentionData(
+                    post_id=post.id,
+                    mentioned_user_ids=update_post_data.mentioned_user_ids,
+                )
+            )
 
         return post
 

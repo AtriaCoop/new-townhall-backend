@@ -23,6 +23,7 @@ class UpdatePostData:
     # Images omitted — use add_post_images() / delete_post_image() endpoints.
     pinned: Optional[bool] = None
     tags: Optional[List[str]] = None
+    mentioned_user_ids: Optional[list[int]] = None
 
 
 @dataclass

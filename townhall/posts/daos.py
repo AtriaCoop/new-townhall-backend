@@ -18,16 +18,18 @@ from .types import (
 class PostDao:
 
     def get_post(id: int) -> typing.Optional[Post]:
-        return Post.objects.prefetch_related("tags", "images").get(id=id)
+        return Post.objects.prefetch_related(
+            "tags", "images", "mentions__mentioned_user"
+        ).get(id=id)
 
     def get_all_posts(
         offset: int, limit: int, tag_names: list[str] | None = None
     ) -> tuple[typing.List[Post], int]:
         """Return recent posts paginated with total count,
         optionally filtered by tags."""
-        qs = Post.objects.prefetch_related("tags", "images").order_by(
-            "-pinned", "-created_at"
-        )
+        qs = Post.objects.prefetch_related(
+            "tags", "images", "mentions__mentioned_user"
+        ).order_by("-pinned", "-created_at")
         if tag_names:
             qs = qs.filter(tags__name__in=tag_names).distinct()
         total_count = qs.count()
@@ -72,8 +74,9 @@ class PostDao:
         if post_data.pinned is not None:
             post.pinned = post_data.pinned
 
-        tag_objects = PostDao._create_tag_objects(post_data.tags)
-        post.tags.set(tag_objects)
+        if post_data.tags is not None:
+            tag_objects = PostDao._create_tag_objects(post_data.tags)
+            post.tags.set(tag_objects)
 
         post.save()
 
