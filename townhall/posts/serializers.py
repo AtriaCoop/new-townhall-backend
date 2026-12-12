@@ -15,6 +15,12 @@ class PostCreateUpdateSerializer(serializers.ModelSerializer):
     content = serializers.CharField(max_length=1000)
     tags = serializers.ListField(child=serializers.CharField(), required=False)
 
+    mentioned_user_ids = serializers.PrimaryKeyRelatedField(
+        queryset=User.objects.all(),
+        many=True,
+        required=False,
+    )
+
     class Meta:
         model = Post
         fields = [
@@ -22,6 +28,7 @@ class PostCreateUpdateSerializer(serializers.ModelSerializer):
             "tags",
             "pinned",
             "anonymous",
+            "mentioned_user_ids",
         ]
 
 
@@ -65,6 +72,8 @@ class PostSerializer(serializers.ModelSerializer):
 
     images = serializers.SerializerMethodField()
 
+    mentioned_users = serializers.SerializerMethodField()
+
     comments = CommentSerializer(many=True, read_only=True, source="comment_set")
 
     liked_by = UserMiniSerializer(many=True, read_only=True)
@@ -81,6 +90,7 @@ class PostSerializer(serializers.ModelSerializer):
             "id",
             "user",
             "content",
+            "mentioned_users",
             "created_at",
             "images",
             "likes",
@@ -107,6 +117,23 @@ class PostSerializer(serializers.ModelSerializer):
 
     def get_images(self, obj):
         return [{"id": img.id, "url": img.image.url} for img in obj.images.all()]
+
+    def get_mentioned_users(self, obj):
+        prefetched_mentions = getattr(obj, "_prefetched_objects_cache", {}).get(
+            "mentions"
+        )
+        if prefetched_mentions is None:
+            mentions = obj.mentions.select_related("mentioned_user").all()
+        else:
+            mentions = prefetched_mentions
+
+        return [
+            {
+                "id": mention.mentioned_user.id,
+                "full_name": mention.mentioned_user.full_name,
+            }
+            for mention in mentions
+        ]
 
     def get_reactions(self, obj):
         reactions_by_type = {}

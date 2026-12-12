@@ -4,7 +4,7 @@ from urllib.parse import urlparse, urljoin
 import requests
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.forms import ValidationError
 import typing
 
@@ -22,6 +22,9 @@ from .types import (
 from .daos import PostDao, PostImageDao, CommentDao, ReportedPostDao, ReactionDao
 from users.models import User
 from .profanity import _CENSOR_RE
+
+from mentions.services import MentionServices
+from mentions.types import CreateMentionData
 
 logger = logging.getLogger(__name__)
 
@@ -151,6 +154,16 @@ class PostServices:
         if create_post_data.images:
             PostImageDao.create_images(post.id, create_post_data.images)
 
+        # Add mentions
+        if create_post_data.mentioned_user_ids:
+            create_mention_data = CreateMentionData(
+                post_id=post.id,
+                mentioned_user_ids=[
+                    user.id for user in create_post_data.mentioned_user_ids
+                ],
+            )
+            MentionServices.create_mentions(create_mention_data)
+
         return post
 
     @staticmethod
@@ -163,7 +176,18 @@ class PostServices:
         # Validate tags for the post
         PostServices._validate_tags(update_post_data.tags)
 
-        post = PostDao.update_post(id=id, post_data=update_post_data)
+        if update_post_data.mentioned_user_ids is None:
+            MentionServices.delete_all_mentions(post_id=id)
+            return PostDao.update_post(id=id, post_data=update_post_data)
+
+        with transaction.atomic():
+            post = PostDao.update_post(id=id, post_data=update_post_data)
+            MentionServices.set_mentions(
+                CreateMentionData(
+                    post_id=post.id,
+                    mentioned_user_ids=update_post_data.mentioned_user_ids,
+                )
+            )
 
         return post
 

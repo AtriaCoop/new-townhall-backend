@@ -43,9 +43,10 @@ class PostServicesMaskingTests(SimpleTestCase):
         # Service now returns RAW content
         self.assertEqual(post.content, "damn this bug")
 
+    @patch("posts.services.MentionServices.delete_all_mentions")
     @patch("posts.services.User.objects.get")
     @patch("posts.services.PostDao.update_post")
-    def test_update_post(self, mock_update, mock_user_get):
+    def test_update_post(self, mock_update, mock_user_get, mock_delete_mentions):
         mock_update.return_value = SimpleNamespace(content="you BITCH!")
         mock_user_get.return_value = SimpleNamespace(is_staff=False)
 

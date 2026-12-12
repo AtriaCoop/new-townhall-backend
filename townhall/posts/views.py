@@ -179,7 +179,7 @@ class PostViewSet(viewsets.ModelViewSet):
 
         validated_data = serializer.validated_data
 
-        tag_names = request.data.getlist("tags")
+        tag_names = request.data.get("tags", [])
         images = request.FILES.getlist("images")
 
         image_error = _validate_images(images)
@@ -194,6 +194,7 @@ class PostViewSet(viewsets.ModelViewSet):
             pinned=validated_data.get("pinned", False),
             tags=tag_names if tag_names else None,
             anonymous=validated_data.get("anonymous", False),
+            mentioned_user_ids=validated_data.get("mentioned_user_ids", []),
         )
 
         try:
@@ -245,19 +246,39 @@ class PostViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        if post.user_id != user.id and serializer.validated_data.get("content"):
+        if post.user_id != user.id and (
+            serializer.validated_data.get("content")
+            or "mentioned_user_ids" in serializer.validated_data
+        ):
             return Response(
                 {"message": "Permission denied"},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        tag_names = request.data.getlist("tags")
+        if "tags" in request.data:
+            tag_names = (
+                request.data.getlist("tags")
+                if hasattr(request.data, "getlist")
+                else request.data["tags"]
+            )
+        else:
+            tag_names = None
 
         update_post_data = UpdatePostData(
             content=serializer.validated_data.get("content", None),
             pinned=serializer.validated_data.get("pinned", None),
-            tags=tag_names if tag_names else None,
+            tags=tag_names,
             user_id=user.id,
+            mentioned_user_ids=(
+                [
+                    mentioned_user.id
+                    for mentioned_user in serializer.validated_data[
+                        "mentioned_user_ids"
+                    ]
+                ]
+                if "mentioned_user_ids" in serializer.validated_data
+                else None
+            ),
         )
 
         try:
