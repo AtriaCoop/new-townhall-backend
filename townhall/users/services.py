@@ -192,9 +192,8 @@ class UserServices:
         except ValueError:
             raise ValueError("Error searching users")
 
-    def get_all_tags() -> typing.List[str]:
-        tags = UserDao.get_all_tags()
-        return [tag.name for tag in tags]
+    def get_all_tags() -> QuerySet[Tag]:
+        return UserDao.get_all_tags()
 
     def get_tags_given_prefix(prefix: str) -> typing.List[str]:
         tags = UserDao.get_tags_given_prefix(prefix=prefix)
