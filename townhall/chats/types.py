@@ -16,6 +16,7 @@ class CreateMessageData:
     chat_id: int
     content: str
     image_content: Optional[str] = None
+    reply_to_message_id: Optional[int] = None
     sent_at: Optional[datetime] = None
 
 

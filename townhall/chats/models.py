@@ -26,6 +26,13 @@ class Message(models.Model):
 
     user = models.ForeignKey(User, on_delete=models.DO_NOTHING)
     chat = models.ForeignKey(Chat, on_delete=models.CASCADE)
+    reply_to = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="replies",
+    )
     content = models.TextField()
     image_content = CloudinaryField("image", null=True, blank=True)
     sent_at = models.DateTimeField(default=timezone.now)
@@ -76,6 +83,13 @@ class ChatReadStatus(models.Model):
 class GroupMessage(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     group_name = models.CharField(max_length=100)
+    reply_to = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="replies",
+    )
     content = models.TextField()
     image = CloudinaryField("image", blank=True, null=True)
     sent_at = models.DateTimeField(default=timezone.now)
