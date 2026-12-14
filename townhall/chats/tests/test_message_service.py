@@ -5,7 +5,11 @@ from django.core.exceptions import ValidationError
 from chats.models import Chat, Message
 from users.models import User
 from chats.types import CreateMessageData, UpdateMessageData
-from chats.services import MessageServices
+from chats.services import (
+    DirectMessageChatNotFound,
+    DirectMessageNotParticipant,
+    MessageServices,
+)
 from django.utils import timezone
 from datetime import datetime
 
@@ -52,6 +56,46 @@ class TestMessageService(TestCase):
             MessageServices.create_message(create_message_data)
 
         self.assertEqual(str(context.exception), "['Random Error Message']")
+
+    @patch("chats.services.SendGridAPIClient")
+    @patch("chats.services.get_channel_layer", return_value=None)
+    def test_create_direct_message_success(self, mock_channel, mock_sendgrid):
+        bob = User.objects.get(pk=1)
+        chat = Chat.objects.get(pk=3)
+        chat.participants.add(bob)
+
+        message = MessageServices.create_direct_message(
+            user=bob,
+            chat_id=chat.id,
+            content="Direct message",
+        )
+
+        self.assertEqual(message.user, bob)
+        self.assertEqual(message.chat, chat)
+        self.assertEqual(message.content, "Direct message")
+        mock_channel.assert_called_once()
+        mock_sendgrid.assert_not_called()
+
+    def test_create_direct_message_chat_not_found(self):
+        bob = User.objects.get(pk=1)
+
+        with self.assertRaises(DirectMessageChatNotFound):
+            MessageServices.create_direct_message(
+                user=bob,
+                chat_id=99999,
+                content="Direct message",
+            )
+
+    def test_create_direct_message_not_participant(self):
+        bob = User.objects.get(pk=1)
+        chat = Chat.objects.get(pk=3)
+
+        with self.assertRaises(DirectMessageNotParticipant):
+            MessageServices.create_direct_message(
+                user=bob,
+                chat_id=chat.id,
+                content="Direct message",
+            )
 
     def test_get_message_found(self):
         # Act
