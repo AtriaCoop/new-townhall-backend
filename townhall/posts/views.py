@@ -179,7 +179,7 @@ class PostViewSet(viewsets.ModelViewSet):
 
         validated_data = serializer.validated_data
 
-        tag_names = request.data.get("tags", [])
+        tag_names = request.data.getlist("tags")
         images = request.FILES.getlist("images")
 
         image_error = _validate_images(images)
