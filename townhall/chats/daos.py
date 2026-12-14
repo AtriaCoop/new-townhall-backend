@@ -85,6 +85,7 @@ class MessageDao:
         message = Message.objects.create(
             user_id=create_message_data.user_id,
             chat_id=create_message_data.chat_id,
+            reply_to_id=create_message_data.reply_to_message_id,
             content=create_message_data.content,
             image_content=create_message_data.image_content,
             sent_at=create_message_data.sent_at,

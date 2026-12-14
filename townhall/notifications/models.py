@@ -12,6 +12,7 @@ class Notification(models.Model):
         ("event_update", "Event updated"),
         ("event_cancel", "Event canceled"),
         ("event_reminder", "Event reminder"),
+        ("message", "New chat message"),
     ]
 
     recipient = models.ForeignKey(

@@ -29,6 +29,24 @@ import logging
 logger = logging.getLogger(__name__)
 
 
+def _notify_chat_message_recipients(message):
+    from notifications.services import NotificationServices
+
+    try:
+        NotificationServices.create_chat_message_notifications(message)
+    except Exception:
+        logger.exception("Failed to notify recipients of message %s", message.id)
+
+
+def _notify_group_message_recipients(message):
+    from notifications.services import NotificationServices
+
+    try:
+        NotificationServices.create_group_message_notifications(message)
+    except Exception:
+        logger.exception("Failed to notify recipients of group message %s", message.id)
+
+
 class ChatViewSet(viewsets.ModelViewSet):
 
     queryset = Chat.objects.all()
@@ -217,6 +235,7 @@ class ChatViewSet(viewsets.ModelViewSet):
             chat_id = request.data.get("chat_id")
             content = request.data.get("content", "")
             image = request.FILES.get("image_content", None)
+            reply_to_message_id = request.data.get("reply_to_message_id")
 
             if not chat_id:
                 return Response(
@@ -224,13 +243,37 @@ class ChatViewSet(viewsets.ModelViewSet):
                     status=400,
                 )
 
+            reply_to = None
+            if reply_to_message_id not in (None, ""):
+                try:
+                    reply_to = Message.objects.get(
+                        id=reply_to_message_id,
+                        chat_id=chat_id,
+                    )
+                except (Message.DoesNotExist, ValueError, TypeError):
+                    return Response(
+                        {
+                            "success": False,
+                            "error": (
+                                "reply_to_message_id must reference a message "
+                                "in this chat"
+                            ),
+                        },
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+
             message = Message.objects.create(
-                user=user, chat_id=chat_id, content=content, image_content=image
+                user=user,
+                chat_id=chat_id,
+                reply_to=reply_to,
+                content=content,
+                image_content=image,
             )
 
             # Unhide chat for all participants so the recipient sees it
             chat = Chat.objects.get(id=chat_id)
             chat.hidden_by.clear()
+            _notify_chat_message_recipients(message)
 
             # Broadcast to all participants via channel layer (like bell notifications)
             channel_layer = get_channel_layer()
@@ -247,6 +290,7 @@ class ChatViewSet(viewsets.ModelViewSet):
                             "full_name": user.full_name,
                             "timestamp": message.sent_at.isoformat(),
                             "message_id": message.id,
+                            "reply_to_message_id": message.reply_to_id,
                             "status": message.status,
                             "profile_image": (
                                 user.profile_image.url if user.profile_image else None
@@ -259,6 +303,7 @@ class ChatViewSet(viewsets.ModelViewSet):
                     "success": True,
                     "data": {
                         "id": message.id,
+                        "reply_to_message_id": message.reply_to_id,
                         "sender": message.user.id,
                         "full_name": message.user.full_name,
                         "content": message.content,
@@ -369,6 +414,7 @@ class ChatViewSet(viewsets.ModelViewSet):
                         "sender": m.user.id,
                         "full_name": m.user.full_name,
                         "content": m.content,
+                        "reply_to_group_message_id": m.reply_to_id,
                         "timestamp": m.sent_at,
                         "organization": m.user.primary_organization,
                         "profile_image": (
@@ -390,16 +436,42 @@ class ChatViewSet(viewsets.ModelViewSet):
             group_name = request.data.get("group_name")
             content = request.data.get("content", "")
             image = request.FILES.get("image", None)
+            reply_to_group_message_id = request.data.get("reply_to_group_message_id")
+
+            reply_to = None
+            if reply_to_group_message_id not in (None, ""):
+                try:
+                    reply_to = GroupMessage.objects.get(
+                        id=reply_to_group_message_id,
+                        group_name=group_name,
+                    )
+                except (GroupMessage.DoesNotExist, ValueError, TypeError):
+                    return Response(
+                        {
+                            "success": False,
+                            "error": (
+                                "reply_to_group_message_id must reference a message "
+                                "in this group"
+                            ),
+                        },
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
 
             msg = GroupMessage.objects.create(
-                user=user, group_name=group_name, content=content, image=image
+                user=user,
+                group_name=group_name,
+                reply_to=reply_to,
+                content=content,
+                image=image,
             )
+            _notify_group_message_recipients(msg)
 
             return Response(
                 {
                     "success": True,
                     "data": {
                         "id": msg.id,
+                        "reply_to_group_message_id": msg.reply_to_id,
                         "sender": msg.user.id,
                         "full_name": msg.user.full_name,
                         "content": msg.content,
@@ -482,11 +554,17 @@ class MessageViewSet(viewsets.ModelViewSet):
             chat_id=validated_data["chat"].id,
             content=validated_data["content"],
             image_content=validated_data.get("image_content", None),
+            reply_to_message_id=(
+                validated_data.get("reply_to").id
+                if validated_data.get("reply_to")
+                else None
+            ),
             sent_at=timezone.now(),
         )
 
         try:
             message = MessageServices.create_message(created_message_data)
+            _notify_chat_message_recipients(message)
             response_serializer = MessageSerializer(message)
 
             return Response(
