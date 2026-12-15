@@ -7,7 +7,6 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ("posts", "0015_historicalpost_link_preview_post_link_preview"),
-        ("posts", "0015_historicalpost_status_post_status"),
     ]
 
     operations = []
