@@ -33,6 +33,23 @@ class TagViewSetTests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(response.data), 0)
 
+    def test_get_all_tags_action(self):
+        """Test the get_all_tags action returns all tags as {id, name}, by name"""
+        Tag.objects.create(name="apple")
+        response = self.client.get("/tags/get_all_tags/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            [tag["name"] for tag in response.data], ["apple", "tag1", "tag2", "tag3"]
+        )
+        self.assertEqual(response.data[1], {"id": self.tag1.id, "name": "tag1"})
+
+    def test_get_all_tags_action_empty(self):
+        """Test the get_all_tags action when no tags exist"""
+        Tag.objects.all().delete()
+        response = self.client.get("/tags/get_all_tags/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data, [])
+
     def test_get_single_tag(self):
         """Test retrieving a single tag by ID"""
         response = self.client.get(f"/tags/{self.tag1.id}/")
