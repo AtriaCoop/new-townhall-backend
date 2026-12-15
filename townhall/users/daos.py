@@ -3,7 +3,7 @@ from django.db import transaction
 import typing
 from .models import User
 from .models import Tag, Report
-from .types import CreateUserData, CreateReportData
+from .types import CreateUserData, CreateReportData, CreateTagData
 from django.db.models import Q, Case, When, Value, IntegerField
 from django.db.models.functions import Lower
 
@@ -95,6 +95,14 @@ class UserDao:
             # Limit so we get maximum 15 results
             .order_by("-rank", "full_name")[:15]
         )
+
+
+class TagDao:
+    @staticmethod
+    def create_tag(create_tag_data: CreateTagData) -> Tag:
+        tag, created = Tag.objects.get_or_create(name=create_tag_data.name)
+
+        return tag
 
 
 class ReportDao:
