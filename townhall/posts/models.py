@@ -23,7 +23,11 @@ class Post(models.Model):
         CANCELLED = "cancelled", "Cancelled"
 
     status = models.CharField(
-        max_length=20, choices=Status.choices, default=Status.PUBLISHED
+        max_length=20,
+        choices=Status.choices,
+        default=Status.PUBLISHED,
+        null=True,
+        blank=True,
     )
 
     def __str__(self):
