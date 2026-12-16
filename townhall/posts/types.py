@@ -14,6 +14,7 @@ class CreatePostData:
     tags: Optional[List[str]] = None
     anonymous: bool = False
     mentioned_user_ids: list[int] = field(default_factory=list)
+    has_mentions: bool = False
 
 
 @dataclass
@@ -24,6 +25,7 @@ class UpdatePostData:
     pinned: Optional[bool] = None
     tags: Optional[List[str]] = None
     mentioned_user_ids: Optional[list[int]] = None
+    has_mentions: Optional[bool] = None
 
 
 @dataclass

@@ -195,6 +195,7 @@ class PostViewSet(viewsets.ModelViewSet):
             tags=tag_names if tag_names else None,
             anonymous=validated_data.get("anonymous", False),
             mentioned_user_ids=validated_data.get("mentioned_user_ids", []),
+            has_mentions=bool(validated_data.get("mentioned_user_ids")),
         )
 
         try:
@@ -279,6 +280,7 @@ class PostViewSet(viewsets.ModelViewSet):
                 if "mentioned_user_ids" in serializer.validated_data
                 else None
             ),
+            has_mentions=bool(serializer.validated_data.get("mentioned_user_ids")),
         )
 
         try:

@@ -16,6 +16,7 @@ class TestPostMentions(TestCase):
             content="Hello @mentioned",
             created_at=timezone.now(),
             mentioned_user_ids=[mentioned_user],
+            has_mentions=True,
         )
 
         post = PostServices.create_post(post_data)

@@ -46,7 +46,10 @@ class PostServicesMaskingTests(SimpleTestCase):
     @patch("posts.services.MentionServices.delete_all_mentions")
     @patch("posts.services.User.objects.get")
     @patch("posts.services.PostDao.update_post")
-    def test_update_post(self, mock_update, mock_user_get, mock_delete_mentions):
+    @patch("posts.services.PostDao.get_has_mentions", return_value=False)
+    def test_update_post(
+        self, mock_get_has_mentions, mock_update, mock_user_get, mock_delete_mentions
+    ):
         mock_update.return_value = SimpleNamespace(content="you BITCH!")
         mock_user_get.return_value = SimpleNamespace(is_staff=False)
 

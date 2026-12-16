@@ -31,6 +31,8 @@ class PostCreateUpdateSerializer(serializers.ModelSerializer):
             "mentioned_user_ids",
         ]
 
+    read_only_fields = ["has_mentions"]
+
 
 class CommentUserMiniSerializer(serializers.ModelSerializer):
     profile_image = serializers.SerializerMethodField()

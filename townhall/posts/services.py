@@ -155,7 +155,7 @@ class PostServices:
             PostImageDao.create_images(post.id, create_post_data.images)
 
         # Add mentions
-        if create_post_data.mentioned_user_ids:
+        if create_post_data.has_mentions:
             create_mention_data = CreateMentionData(
                 post_id=post.id,
                 mentioned_user_ids=[
@@ -176,19 +176,21 @@ class PostServices:
         # Validate tags for the post
         PostServices._validate_tags(update_post_data.tags)
 
-        if update_post_data.mentioned_user_ids is None:
-            MentionServices.delete_all_mentions(post_id=id)
-            return PostDao.update_post(id=id, post_data=update_post_data)
+        has_mentions = PostDao.get_has_mentions(post_id=id)
 
-        with transaction.atomic():
-            post = PostDao.update_post(id=id, post_data=update_post_data)
-            MentionServices.set_mentions(
-                CreateMentionData(
-                    post_id=post.id,
-                    mentioned_user_ids=update_post_data.mentioned_user_ids,
-                )
-            )
+        if has_mentions:
+            if update_post_data.has_mentions is False:
+                MentionServices.delete_all_mentions(post_id=id)
+            else:
+                with transaction.atomic():
+                    MentionServices.set_mentions(
+                        CreateMentionData(
+                            post_id=id,
+                            mentioned_user_ids=update_post_data.mentioned_user_ids,
+                        )
+                    )
 
+        post = PostDao.update_post(id=id, post_data=update_post_data)
         return post
 
     @staticmethod

@@ -45,6 +45,13 @@ class PostDao:
         )
         return [{"name": t.name, "count": t.post_count} for t in tags]
 
+    def get_has_mentions(post_id: int) -> bool:
+        try:
+            post = Post.objects.get(id=post_id)
+            return post.has_mentions
+        except Post.DoesNotExist:
+            raise ValidationError(f"Post with ID {post_id} does not exist.")
+
     def create_post(
         post_data: CreatePostData, link_preview: dict | None = None
     ) -> Post:
@@ -55,6 +62,7 @@ class PostDao:
             pinned=post_data.pinned,
             anonymous=post_data.anonymous,
             link_preview=link_preview,
+            has_mentions=post_data.has_mentions,
         )
 
         tag_objects = PostDao._create_tag_objects(post_data.tags)
@@ -77,6 +85,9 @@ class PostDao:
         if post_data.tags is not None:
             tag_objects = PostDao._create_tag_objects(post_data.tags)
             post.tags.set(tag_objects)
+
+        if post_data.has_mentions is not None:
+            post.has_mentions = post_data.has_mentions
 
         post.save()
 

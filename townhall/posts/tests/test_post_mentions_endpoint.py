@@ -26,6 +26,8 @@ class PostMentionUpdateEndpointTests(TestCase):
 
     def test_patch_replaces_mentions_and_get_returns_current_mentions(self):
         Mention.objects.create(post=self.post, mentioned_user=self.first_user)
+        self.post.has_mentions = True
+        self.post.save(update_fields=["has_mentions"])
 
         response = self.client.patch(
             f"/post/{self.post.id}/",
@@ -60,6 +62,8 @@ class PostMentionUpdateEndpointTests(TestCase):
 
     def test_patch_with_empty_list_clears_mentions(self):
         Mention.objects.create(post=self.post, mentioned_user=self.first_user)
+        self.post.has_mentions = True
+        self.post.save(update_fields=["has_mentions"])
 
         response = self.client.patch(
             f"/post/{self.post.id}/", {"mentioned_user_ids": []}, format="json"
@@ -70,6 +74,8 @@ class PostMentionUpdateEndpointTests(TestCase):
 
     def test_patch_without_mentioned_user_ids_clears_existing_mentions(self):
         mention = Mention.objects.create(post=self.post, mentioned_user=self.first_user)
+        self.post.has_mentions = True
+        self.post.save(update_fields=["has_mentions"])
 
         response = self.client.patch(
             f"/post/{self.post.id}/", {"content": "Edited text"}, format="json"
