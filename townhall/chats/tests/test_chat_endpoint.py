@@ -1,9 +1,12 @@
+from datetime import timedelta
+
 from django.test import TestCase
 from django.core.management import call_command
 from unittest.mock import patch
 from django.core.exceptions import ValidationError
 from rest_framework import status
 from rest_framework.test import APIClient
+from django.utils import timezone
 from chats.models import Chat, Message
 from users.models import User
 
@@ -58,6 +61,24 @@ class TestChatEndpoint(TestCase):
         assert (
             response.data["message"]
             == "['Chat with the given id: 99999999, does not exist.']"
+        )
+
+    def test_get_chat_messages_success(self):
+        Message.objects.filter(pk=3).update(sent_at=timezone.now() + timedelta(days=1))
+        Message.objects.filter(pk=4).update(sent_at=timezone.now())
+
+        response = self.client.get("/chats/3/messages/", format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            [message["id"] for message in response.data["messages"]], [4, 3]
+        )
+        self.assertEqual(
+            [message["content"] for message in response.data["messages"]],
+            ["Another test", "Test message"],
+        )
+        self.assertTrue(
+            all(message["chat_id"] == 3 for message in response.data["messages"])
         )
 
     def test_delete_chat_success(self):
@@ -140,6 +161,36 @@ class TestChatEndpoint(TestCase):
         # Assert
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert not response.data["success"]
+
+    @patch("chats.views.get_channel_layer", return_value=None)
+    def test_create_direct_message_success(self, _mock_get_channel_layer):
+        response = self.client.post(
+            "/chats/send/",
+            {"chat_id": 3, "content": "Direct message"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(response.data["success"])
+        self.assertEqual(response.data["data"]["sender"], 1)
+        self.assertEqual(response.data["data"]["full_name"], "Bob The Builder")
+        self.assertEqual(response.data["data"]["content"], "Direct message")
+
+        message = Message.objects.get(pk=response.data["data"]["id"])
+        self.assertEqual(message.user_id, 1)
+        self.assertEqual(message.chat_id, 3)
+        self.assertEqual(message.content, "Direct message")
+
+    def test_create_direct_message_rejects_invalid_chat_id(self):
+        response = self.client.post(
+            "/chats/send/",
+            {"chat_id": "not-an-integer", "content": "Direct message"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(response.data["success"])
+        self.assertEqual(response.data["error"], "chat_id must be a valid integer")
 
     @patch("chats.services.ChatServices.get_or_create_chat")
     def test_create_chat_fail_service_error(self, mock_create_chat):
