@@ -213,7 +213,7 @@ class ChatViewSet(viewsets.ModelViewSet):
     @permission_classes([IsAuthenticated])
     def get_chat_messages(self, request, id):
         try:
-            data = MessageServices.get_chat_messages_order_by_sent_at(chat_id=id)
+            data = ChatServices.get_chat_messages_order_by_sent_at(chat_id=id)
             return Response({"messages": data})
         except Message.DoesNotExist:
             return Response(
