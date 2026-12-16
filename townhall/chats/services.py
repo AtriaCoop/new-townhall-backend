@@ -268,6 +268,7 @@ class MessageServices:
                         chat_id=chat_id,
                         content=content,
                         image_content=image_content,
+                        sent_at=timezone.now(),
                     )
                 )
                 participant_ids = ChatDao.unhide_chat_and_get_participant_ids(
