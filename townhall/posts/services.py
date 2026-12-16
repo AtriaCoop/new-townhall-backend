@@ -178,19 +178,29 @@ class PostServices:
 
         has_mentions = PostDao.get_has_mentions(post_id=id)
 
-        if has_mentions:
-            if update_post_data.has_mentions is False:
-                MentionServices.delete_all_mentions(post_id=id)
-            else:
-                with transaction.atomic():
-                    MentionServices.set_mentions(
-                        CreateMentionData(
-                            post_id=id,
-                            mentioned_user_ids=update_post_data.mentioned_user_ids,
-                        )
+        # Create cases for updating mentions
+        # Case 1: If the post does not have mentions and the update data does not have
+        # mentions, update the post without changing mentions.
+        # Case 2: If the post does not have mentions but the update data has mentions,
+        #   update the post and set the mentions.
+        # Case 3: If the post has mentions but the update data does not have mentions,
+        #   update the post and delete the mentions.
+        # Case 4: If the post does have mentions and the update data has mentions,
+        #   update the post and set the mentions.
+
+        if update_post_data.has_mentions:
+            with transaction.atomic():
+                MentionServices.set_mentions(
+                    CreateMentionData(
+                        post_id=id,
+                        mentioned_user_ids=update_post_data.mentioned_user_ids,
                     )
+                )
+        elif has_mentions:
+            MentionServices.delete_all_mentions(post_id=id)
 
         post = PostDao.update_post(id=id, post_data=update_post_data)
+
         return post
 
     @staticmethod
