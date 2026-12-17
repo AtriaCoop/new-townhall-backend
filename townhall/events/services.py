@@ -1,4 +1,5 @@
 from django.forms import ValidationError
+from django.utils import timezone
 
 from posts.services import PostServices
 from posts.types import CreatePostData, UpdatePostData
@@ -59,7 +60,7 @@ class EventServices:
         create_post_data = CreatePostData(
             user_id=event.admin.id,
             content=data["content"],
-            created_at=event.created_at,
+            created_at=timezone.now(),
             images=[],
             pinned=False,
             tags=["event"],
