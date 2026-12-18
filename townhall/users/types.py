@@ -45,6 +45,11 @@ class FilterUserData:
 
 
 @dataclass
+class CreateTagData:
+    name: str
+
+
+@dataclass
 class CreateReportData:
     user_id: int
     content: str

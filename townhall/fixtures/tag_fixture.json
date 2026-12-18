@@ -1,0 +1,9 @@
+[
+  {
+    "model": "users.tag",
+    "pk": 1,
+    "fields": {
+      "name": "django"
+    }
+  }
+]
