@@ -6,6 +6,8 @@ from .models import Tag, Report
 from .types import CreateUserData, CreateReportData, CreateTagData
 from django.db.models import Q, Case, When, Value, IntegerField
 from django.db.models.functions import Lower
+import re
+from django.forms import ValidationError
 
 
 class UserDao:
@@ -100,7 +102,15 @@ class UserDao:
 class TagDao:
     @staticmethod
     def create_tag(create_tag_data: CreateTagData) -> Tag:
-        tag, created = Tag.objects.get_or_create(name=create_tag_data.name)
+        clean = re.sub(r"[^a-z0-9-]", "", create_tag_data.name.strip().lower())
+
+        if len(clean) < 2:
+            raise ValidationError("Tag must be at least 2 characters long.")
+
+        if len(clean) > 50:
+            raise ValidationError("Tag cannot exceed 50 characters.")
+
+        tag, _ = Tag.objects.get_or_create(name=clean)
 
         return tag
 

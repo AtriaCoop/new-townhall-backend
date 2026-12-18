@@ -17,7 +17,7 @@ class TestTagService(TestCase):
         tag = TagServices.create_or_get_tag(create_tag_data)
 
         # Assert
-        assert tag.name == "Python"
+        assert tag.name == "python"
         assert tag.history is not None
 
     def test_get_tag_success(self):
@@ -29,5 +29,5 @@ class TestTagService(TestCase):
 
         # Assert
         self.assertEqual(tag.id, 1)
-        self.assertEqual(tag.name, "Django")
-        self.assertEqual(Tag.objects.filter(name="Django").count(), 1)
+        self.assertEqual(tag.name, "django")
+        self.assertEqual(Tag.objects.filter(name="django").count(), 1)
