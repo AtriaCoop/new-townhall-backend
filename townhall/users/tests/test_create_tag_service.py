@@ -31,3 +31,15 @@ class TestTagService(TestCase):
         self.assertEqual(tag.id, 1)
         self.assertEqual(tag.name, "django")
         self.assertEqual(Tag.objects.filter(name="django").count(), 1)
+
+    def test_create_tag_normalize(self):
+        # Arrange
+        # add some leading and trailing spaces
+        create_tag_data = CreateTagData(name="        sql       ")
+
+        # Act
+        tag = TagServices.create_or_get_tag(create_tag_data)
+
+        # Assert
+        assert tag.name == "sql"
+        assert tag.history is not None
