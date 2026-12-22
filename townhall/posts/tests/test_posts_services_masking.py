@@ -1,4 +1,4 @@
-from django.test import SimpleTestCase
+from django.test import TestCase
 from unittest.mock import patch
 from types import SimpleNamespace
 
@@ -8,7 +8,7 @@ from posts.services import PostServices
 from posts.types import CreatePostData, UpdatePostData
 
 
-class PostServicesMaskingTests(SimpleTestCase):
+class PostServicesMaskingTests(TestCase):
     @patch("posts.services.PostDao.get_all_posts")
     def test_get_all_posts(self, mock_get_all):
         mock_get_all.return_value = ([SimpleNamespace(content="shit happens")], 1)
