@@ -91,6 +91,7 @@ class PostSerializer(serializers.ModelSerializer):
             "reactions",
             "anonymous",
             "gif",
+            "link_preview",
         ]
         read_only_fields = [
             "id",
@@ -103,6 +104,7 @@ class PostSerializer(serializers.ModelSerializer):
             "tags",
             "images",
             "gif",
+            "link_preview",
         ]
 
     def get_images(self, obj):

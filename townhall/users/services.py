@@ -11,8 +11,9 @@ from .types import (
     UpdateUserData,
     FilterUserData,
     CreateReportData,
+    CreateTagData,
 )
-from .daos import UserDao, ReportDao
+from .daos import UserDao, ReportDao, TagDao
 
 
 logger = logging.getLogger(__name__)
@@ -192,9 +193,8 @@ class UserServices:
         except ValueError:
             raise ValueError("Error searching users")
 
-    def get_all_tags() -> typing.List[str]:
-        tags = UserDao.get_all_tags()
-        return [tag.name for tag in tags]
+    def get_all_tags() -> QuerySet[Tag]:
+        return UserDao.get_all_tags()
 
     def get_tags_given_prefix(prefix: str) -> typing.List[str]:
         tags = UserDao.get_tags_given_prefix(prefix=prefix)
@@ -209,6 +209,13 @@ class UserServices:
 
     def get_users_by_tags(tag_names: typing.List[str]) -> QuerySet[User]:
         return UserDao.get_users_by_tags(tag_names=tag_names)
+
+
+class TagServices:
+    @staticmethod
+    def create_or_get_tag(create_tag_data: CreateTagData) -> Tag:
+        tag = TagDao.create_tag(create_tag_data=create_tag_data)
+        return tag
 
 
 class ReportServices:
