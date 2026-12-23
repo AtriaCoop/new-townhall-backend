@@ -2,6 +2,7 @@ from django.test import TestCase
 from django.core.management import call_command
 from rest_framework.test import APIClient
 from urllib.parse import quote
+from users.models import User
 
 
 class TestSearchUserEndpoint(TestCase):
@@ -9,6 +10,7 @@ class TestSearchUserEndpoint(TestCase):
     def setUp(self):
         call_command("loaddata", "fixtures/user_fixture.json", verbosity=0)
         self.client = APIClient()
+        self.client.force_authenticate(user=User.objects.get(pk=1))
         self.url = "/user/mention/"
 
     def test_success(self):

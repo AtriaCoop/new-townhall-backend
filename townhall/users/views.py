@@ -886,6 +886,11 @@ class UserViewSet(viewsets.ModelViewSet):
         permission_classes=[IsAuthenticated],
     )
     def get_user(self, request, user_id):
+        if not request.user.is_authenticated:
+            return Response(
+                {"error": "Not authenticated"}, status=status.HTTP_401_UNAUTHORIZED
+            )
+
         uid = user_id
 
         try:
@@ -1070,6 +1075,10 @@ class UserViewSet(viewsets.ModelViewSet):
         permission_classes=[IsAuthenticated],
     )
     def mention_user(self, request):
+        if not request.user.is_authenticated:
+            return Response(
+                {"error": "Not authenticated"}, status=status.HTTP_401_UNAUTHORIZED
+            )
 
         query = request.query_params.get("query", "")
 
@@ -1089,6 +1098,11 @@ class UserViewSet(viewsets.ModelViewSet):
 
     def list(self, request):
         """List users with optional filters: full_name, email, tags."""
+        if not request.user.is_authenticated:
+            return Response(
+                {"error": "Not authenticated"}, status=status.HTTP_401_UNAUTHORIZED
+            )
+
         tags = request.query_params.getlist("tags")
         full_name = request.query_params.get("full_name")
         email = request.query_params.get("email")
