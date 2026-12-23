@@ -128,6 +128,7 @@ Messaging over REST + Channels.
 - `ws/chats/<chat_id>/` — chat room broadcast
 - `ws/groups/<group_name>/` — group channel
 - `ws/users/<user_id>/` — per-user events (e.g. DM/notification push)
+- Every connection needs `?ticket=<ticket>` from `POST /chats/ws-ticket/` (valid for 60 seconds)
 
 **Key routes:** `/chats/`, `/chats/<id>/messages/`, `/chats/send/`, `/chats/unread-counts/`, `/groups/...`
 
