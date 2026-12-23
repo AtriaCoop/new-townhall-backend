@@ -15,6 +15,7 @@ from .serializers import (
 )
 from posts.views import PostViewSet
 from .permissions import ChatAccessMixin
+from .ws_tickets import create_ticket
 from .services import ChatServices, MessageServices, ReactionServices
 from .types import (
     CreateChatData,
@@ -332,6 +333,11 @@ class ChatViewSet(ChatAccessMixin, viewsets.ModelViewSet):
                 },
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
+
+    # POST a ticket for opening a WebSocket connection
+    @action(detail=False, methods=["post"], url_path="ws-ticket")
+    def create_ws_ticket(self, request):
+        return Response({"ticket": create_ticket(request.user.id)})
 
     # POST mark a chat as read
     @action(detail=True, methods=["post"], url_path="read")

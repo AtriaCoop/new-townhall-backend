@@ -18,6 +18,10 @@ from users.services import UserServices
 
 class ChatDao:
     @staticmethod
+    def is_chat_participant(chat_id: int, user_id: int) -> bool:
+        return Chat.objects.filter(id=chat_id, participants=user_id).exists()
+
+    @staticmethod
     def is_chat_outsider(chat_id: int, user_id: int) -> bool:
         return Chat.objects.filter(id=chat_id).exclude(participants=user_id).exists()
 

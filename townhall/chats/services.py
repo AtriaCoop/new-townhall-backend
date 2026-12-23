@@ -24,6 +24,10 @@ from .types import (
 
 class ChatServices:
     @staticmethod
+    def is_chat_participant(chat_id: int, user_id: int) -> bool:
+        return ChatDao.is_chat_participant(chat_id=chat_id, user_id=user_id)
+
+    @staticmethod
     def is_chat_outsider(chat_id: int, user_id: int) -> bool:
         return ChatDao.is_chat_outsider(chat_id=chat_id, user_id=user_id)
 

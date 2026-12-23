@@ -39,6 +39,11 @@ urlpatterns = [
         name="unread_counts",
     ),
     path(
+        "chats/ws-ticket/",
+        ChatViewSet.as_view({"post": "create_ws_ticket"}),
+        name="ws_ticket",
+    ),
+    path(
         "chats/<int:id>/read/",
         ChatViewSet.as_view({"post": "mark_chat_read"}),
         name="mark_chat_read",
