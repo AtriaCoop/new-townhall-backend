@@ -1,7 +1,7 @@
 from django.test import TestCase
 from rest_framework.test import APIClient
 from rest_framework import status
-from users.models import Tag
+from users.models import Tag, User
 
 
 class TagViewSetTests(TestCase):
@@ -39,16 +39,31 @@ class TagViewSetTests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["name"], "tag1")
 
-    def test_create_tag(self):
-        """Test creating a new tag"""
+    def assert_tags_are_read_only(self):
+        detail_url = f"/tags/{self.tag1.id}/"
         data = {"name": "new_tag"}
-        response = self.client.post("/tags/", data)
-        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(response.data["name"], "new_tag")
-        self.assertTrue(Tag.objects.filter(name="new_tag").exists())
+        responses = {
+            "POST": self.client.post("/tags/", data),
+            "PUT": self.client.put(detail_url, data),
+            "PATCH": self.client.patch(detail_url, data),
+            "DELETE": self.client.delete(detail_url),
+        }
 
-    def test_delete_tag(self):
-        """Test deleting a tag"""
-        response = self.client.delete(f"/tags/{self.tag1.id}/")
-        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
-        self.assertFalse(Tag.objects.filter(id=self.tag1.id).exists())
+        for method, response in responses.items():
+            with self.subTest(method=method):
+                self.assertEqual(
+                    response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED
+                )
+
+        tag_names = set(Tag.objects.values_list("name", flat=True))
+        self.assertEqual(tag_names, {"tag1", "tag2", "tag3"})
+
+    def test_tags_are_read_only_when_logged_out(self):
+        """Test that logged-out requests can't create, update, or delete tags"""
+        self.assert_tags_are_read_only()
+
+    def test_tags_are_read_only_when_logged_in(self):
+        """Test that logged-in requests can't create, update, or delete tags"""
+        user = User.objects.create_user(email="user@example.com", password="pw")
+        self.client.force_authenticate(user=user)
+        self.assert_tags_are_read_only()
