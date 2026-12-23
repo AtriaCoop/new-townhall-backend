@@ -101,8 +101,8 @@ class UserDao:
 
 class TagDao:
     @staticmethod
-    def create_tag(create_tag_data: CreateTagData) -> Tag:
-        clean = re.sub(r"[^a-z0-9-]", "", create_tag_data.name.strip().lower())
+    def normalize_name(name: str) -> str:
+        clean = re.sub(r"[^a-z0-9-]", "", name.strip().lower())
 
         if len(clean) < 2:
             raise ValidationError("Tag must be at least 2 characters long.")
@@ -110,7 +110,24 @@ class TagDao:
         if len(clean) > 50:
             raise ValidationError("Tag cannot exceed 50 characters.")
 
+        return clean
+
+    @staticmethod
+    def create_tag(create_tag_data: CreateTagData) -> Tag:
+        clean = TagDao.normalize_name(create_tag_data.name)
         tag, _ = Tag.objects.get_or_create(name=clean)
+
+        return tag
+
+    @staticmethod
+    def rename_tag(tag: Tag, name: str) -> Tag:
+        clean = TagDao.normalize_name(name)
+
+        if Tag.objects.filter(name=clean).exclude(id=tag.id).exists():
+            raise ValidationError("A tag with this name already exists.")
+
+        tag.name = clean
+        tag.save()
 
         return tag
 

@@ -1,6 +1,6 @@
 from rest_framework import viewsets
 from rest_framework.decorators import action, permission_classes
-from rest_framework.permissions import IsAuthenticated, AllowAny
+from rest_framework.permissions import IsAuthenticated, IsAdminUser, AllowAny
 from rest_framework import status
 from rest_framework.response import Response
 from django.forms import ValidationError
@@ -28,6 +28,7 @@ from .types import (
     UpdateUserData,
     FilterUserData,
     CreateReportData,
+    CreateTagData,
 )
 from .serializers import (
     UserSerializer,
@@ -35,9 +36,10 @@ from .serializers import (
     UserProfileSerializer,
     UpdateUserSerializer,
     TagSerializer,
+    CreateTagSerializer,
     ReportSerializer,
 )
-from .services import UserServices, ReportServices
+from .services import UserServices, ReportServices, TagServices
 from sendgrid import SendGridAPIClient
 from sendgrid.helpers.mail import Mail
 
@@ -1104,9 +1106,48 @@ class UserViewSet(viewsets.ModelViewSet):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
-class TagViewSet(viewsets.ReadOnlyModelViewSet):
+class TagViewSet(viewsets.ModelViewSet):
     queryset = Tag.objects.all()
     serializer_class = TagSerializer
+
+    def get_permissions(self):
+        if self.action == "create":
+            return [IsAuthenticated()]
+        # Tags are shared by all users, so only staff can rename or delete them
+        if self.action in ("update", "partial_update", "destroy"):
+            return [IsAdminUser()]
+        return super().get_permissions()
+
+    def create(self, request, *args, **kwargs):
+        """Create a tag, or return the existing one with the same name"""
+        serializer = CreateTagSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        try:
+            tag = TagServices.create_or_get_tag(
+                CreateTagData(name=serializer.validated_data["name"])
+            )
+        except ValidationError as e:
+            return Response(
+                {"message": e.messages[0]}, status=status.HTTP_400_BAD_REQUEST
+            )
+
+        return Response(self.get_serializer(tag).data, status=status.HTTP_200_OK)
+
+    def update(self, request, *args, **kwargs):
+        """Rename a tag (also used by PATCH)"""
+        tag = self.get_object()
+        serializer = CreateTagSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        try:
+            tag = TagServices.rename_tag(tag, serializer.validated_data["name"])
+        except ValidationError as e:
+            return Response(
+                {"message": e.messages[0]}, status=status.HTTP_400_BAD_REQUEST
+            )
+
+        return Response(self.get_serializer(tag).data, status=status.HTTP_200_OK)
 
     @action(detail=False, methods=["get"], url_path="given-prefix")
     def get_tags_given_prefix(self, request):

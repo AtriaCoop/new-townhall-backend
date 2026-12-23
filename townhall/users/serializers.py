@@ -72,6 +72,10 @@ class TagSerializer(serializers.ModelSerializer):
         fields = ["id", "name"]
 
 
+class CreateTagSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=50)
+
+
 class UserMiniSerializer(serializers.ModelSerializer):
     profile_image = serializers.SerializerMethodField()
 
