@@ -108,6 +108,16 @@ class MessageServices:
     @staticmethod
     def create_message(create_message_data: CreateMessageData) -> Optional[Message]:
         try:
+            if create_message_data.reply_to_message_id is not None and not (
+                Message.objects.filter(
+                    id=create_message_data.reply_to_message_id,
+                    chat_id=create_message_data.chat_id,
+                ).exists()
+            ):
+                raise ValidationError(
+                    "The reply target must be a message in the same chat."
+                )
+
             message = MessageDao.create_message(create_message_data=create_message_data)
 
             return message
