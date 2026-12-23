@@ -852,26 +852,26 @@ class UserViewSet(viewsets.ModelViewSet):
         permission_classes=[IsAuthenticated],
     )
     def complete_profile(self, request, pk=None):
-        try:
-            user = User.objects.get(id=pk)
-        except User.DoesNotExist:
+        if not request.user.is_authenticated:
             return Response(
-                {"error": "User not found."},
-                status=status.HTTP_404_NOT_FOUND,
+                {"error": "Not authenticated"}, status=status.HTTP_401_UNAUTHORIZED
             )
 
-        serializer = UserProfileSerializer(user, data=request.data, partial=True)
+        # pk is a string on the router's URL
+        if str(request.user.id) != str(pk):
+            return Response(
+                {"error": "You can only complete your own profile"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        serializer = UserProfileSerializer(
+            request.user, data=request.data, partial=True
+        )
 
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         serializer.save()
-
-        login(
-            request,
-            user,
-            backend="django.contrib.auth.backends.ModelBackend",
-        )
 
         return Response(
             {"message": "Profile setup completed."},
