@@ -217,6 +217,10 @@ class TagServices:
         tag = TagDao.create_tag(create_tag_data=create_tag_data)
         return tag
 
+    @staticmethod
+    def rename_tag(tag: Tag, name: str) -> Tag:
+        return TagDao.rename_tag(tag=tag, name=name)
+
 
 class ReportServices:
     @staticmethod
