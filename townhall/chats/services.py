@@ -24,6 +24,16 @@ from .types import (
 
 class ChatServices:
     @staticmethod
+    def is_chat_outsider(chat_id: int, user_id: int) -> bool:
+        return ChatDao.is_chat_outsider(chat_id=chat_id, user_id=user_id)
+
+    @staticmethod
+    def is_other_users_group_message(message_id: int, user_id: int) -> bool:
+        return ChatDao.is_other_users_group_message(
+            message_id=message_id, user_id=user_id
+        )
+
+    @staticmethod
     def create_group_message(
         user: User,
         group_name: str,
@@ -252,6 +262,14 @@ class ChatServices:
 
 
 class MessageServices:
+    @staticmethod
+    def is_message_outsider(message_id: int, user_id: int) -> bool:
+        return MessageDao.is_message_outsider(message_id=message_id, user_id=user_id)
+
+    @staticmethod
+    def is_other_users_message(message_id: int, user_id: int) -> bool:
+        return MessageDao.is_other_users_message(message_id=message_id, user_id=user_id)
+
     @staticmethod
     def create_direct_message(
         user_id: int,

@@ -18,6 +18,16 @@ from users.services import UserServices
 
 class ChatDao:
     @staticmethod
+    def is_chat_outsider(chat_id: int, user_id: int) -> bool:
+        return Chat.objects.filter(id=chat_id).exclude(participants=user_id).exists()
+
+    @staticmethod
+    def is_other_users_group_message(message_id: int, user_id: int) -> bool:
+        return (
+            GroupMessage.objects.filter(id=message_id).exclude(user_id=user_id).exists()
+        )
+
+    @staticmethod
     def get_chat(id: int) -> Optional[Chat]:
         return Chat.objects.prefetch_related("participants").get(id=id)
 
@@ -205,6 +215,18 @@ class ChatDao:
 
 
 class MessageDao:
+    @staticmethod
+    def is_message_outsider(message_id: int, user_id: int) -> bool:
+        return (
+            Message.objects.filter(id=message_id)
+            .exclude(chat__participants=user_id)
+            .exists()
+        )
+
+    @staticmethod
+    def is_other_users_message(message_id: int, user_id: int) -> bool:
+        return Message.objects.filter(id=message_id).exclude(user_id=user_id).exists()
+
     @staticmethod
     def create_message(create_message_data: CreateMessageData) -> Message:
         message = Message.objects.create(
