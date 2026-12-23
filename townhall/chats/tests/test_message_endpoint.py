@@ -18,6 +18,7 @@ class TestMessageEndpoint(TestCase):
         message = Message.objects.get(pk=3)
         chat = Chat.objects.get(pk=3)
         bob = User.objects.get(pk=1)
+        chat.participants.add(bob)
         message.chat = chat
         message.user = bob
         message.save()

@@ -1,10 +1,9 @@
 from django.core.exceptions import ValidationError
 from rest_framework import viewsets
-from rest_framework.decorators import action, permission_classes
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.decorators import action
 from rest_framework import status
 from rest_framework.response import Response
-from rest_framework.exceptions import APIException
+from rest_framework.exceptions import APIException, PermissionDenied
 
 from users.models import User
 from .serializers import (
@@ -15,6 +14,7 @@ from .serializers import (
     MessageStatusSerializer,
 )
 from posts.views import PostViewSet
+from .permissions import ChatAccessMixin
 from .services import ChatServices, MessageServices, ReactionServices
 from .types import (
     CreateChatData,
@@ -32,15 +32,15 @@ import logging
 logger = logging.getLogger(__name__)
 
 
-class ChatViewSet(viewsets.ModelViewSet):
+class ChatViewSet(ChatAccessMixin, viewsets.ModelViewSet):
 
     queryset = Chat.objects.all()
     serializer_class = ChatSerializer
 
     # GET One Chat
     @action(detail=True, methods=["get"], url_path="chats")
-    @permission_classes([IsAuthenticated])
     def get_chat_request(self, request, id):
+        self.check_chat_participant(id)
         chat_id = id
 
         try:
@@ -66,7 +66,6 @@ class ChatViewSet(viewsets.ModelViewSet):
 
     # GET all chats for a user
     @action(detail=False, methods=["get"], url_path="chats")
-    @permission_classes([IsAuthenticated])
     def get_user_chats(self, request):
         user_id = request.query_params.get("user_id")
 
@@ -84,6 +83,9 @@ class ChatViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        if user_id != request.user.id:
+            raise PermissionDenied("You can only view your own chats")
+
         chats = ChatServices.get_user_chats(user_id=user_id)
 
         return Response(
@@ -97,8 +99,9 @@ class ChatViewSet(viewsets.ModelViewSet):
 
     # DELETE (Hide) Chat — soft delete, preserves messages
     @action(detail=True, methods=["delete"], url_path="chats")
-    @permission_classes([IsAuthenticated])
     def delete_chat_request(self, request, id):
+        self.check_chat_participant(id)
+
         try:
             ChatServices.soft_delete_chat_request(id=id, user_id=request.user.id)
 
@@ -128,7 +131,6 @@ class ChatViewSet(viewsets.ModelViewSet):
 
     # POST (Create) Chat
     @action(detail=False, methods=["post"], url_path="chats")
-    @permission_classes([IsAuthenticated])
     def create_chat_request(self, request):
         serializer = CreateChatSerializer(data=request.data)
 
@@ -142,6 +144,9 @@ class ChatViewSet(viewsets.ModelViewSet):
             )
 
         validated_data = serializer.validated_data
+        if request.user.id not in validated_data["participants"]:
+            raise PermissionDenied("You can only create chats that include you")
+
         create_chat_data = CreateChatData(
             name=validated_data["name"],
             participant_ids=validated_data["participants"],
@@ -178,8 +183,8 @@ class ChatViewSet(viewsets.ModelViewSet):
 
     # PATCH (Update) Chat
     @action(detail=True, methods=["patch"], url_path="chats")
-    @permission_classes([IsAuthenticated])
     def update_chat_participants(self, request, id):
+        self.check_chat_participant(id)
         participant_ids = request.data.get("participant_ids", [])
 
         try:
@@ -210,8 +215,9 @@ class ChatViewSet(viewsets.ModelViewSet):
 
     # GET Message
     @action(detail=True, methods=["get"], url_path="messages")
-    @permission_classes([IsAuthenticated])
     def get_chat_messages(self, request, id):
+        self.check_chat_participant(id)
+
         try:
             data = ChatServices.get_chat_messages_order_by_sent_at(chat_id=id)
             return Response({"messages": data})
@@ -223,7 +229,6 @@ class ChatViewSet(viewsets.ModelViewSet):
 
     # POST Message
     @action(detail=False, methods=["post"], url_path="direct-message")
-    @permission_classes([IsAuthenticated])
     def create_direct_message(self, request):
         try:
             user = request.user
@@ -244,6 +249,8 @@ class ChatViewSet(viewsets.ModelViewSet):
                     {"success": False, "error": "chat_id must be a valid integer"},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
+
+            self.check_chat_participant(chat_id)
 
             message, participant_ids = MessageServices.create_direct_message(
                 user_id=user.id,
@@ -298,6 +305,8 @@ class ChatViewSet(viewsets.ModelViewSet):
                 {"success": False, "error": str(error)},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        except PermissionDenied:
+            raise
         except APIException:
             logger.exception("Database error while sending a direct message")
             return Response(
@@ -310,7 +319,6 @@ class ChatViewSet(viewsets.ModelViewSet):
 
     # GET unread DM counts per chat for the current user
     @action(detail=False, methods=["get"], url_path="unread-counts")
-    @permission_classes([IsAuthenticated])
     def get_unread_counts(self, request):
         try:
             result = ChatServices.get_unread_counts(user_id=request.user.id)
@@ -327,8 +335,9 @@ class ChatViewSet(viewsets.ModelViewSet):
 
     # POST mark a chat as read
     @action(detail=True, methods=["post"], url_path="read")
-    @permission_classes([IsAuthenticated])
     def mark_chat_read(self, request, id):
+        self.check_chat_participant(id)
+
         try:
             message_ids = ChatServices.mark_chat_read(
                 chat_id=id,
@@ -362,7 +371,6 @@ class ChatViewSet(viewsets.ModelViewSet):
         methods=["get"],
         url_path="group-messages/(?P<group_name>[^/.]+)",
     )
-    @permission_classes([IsAuthenticated])
     def get_group_messages(self, request, group_name=None):
         try:
             messages = ChatServices.get_group_messages(group_name=group_name)
@@ -399,7 +407,6 @@ class ChatViewSet(viewsets.ModelViewSet):
 
     # POST Group Message
     @action(detail=False, methods=["post"], url_path="group-messages")
-    @permission_classes([IsAuthenticated])
     def create_group_message(self, request):
         user = request.user
         group_name = request.data.get("group_name")
@@ -452,8 +459,9 @@ class ChatViewSet(viewsets.ModelViewSet):
 
     # DELETE Group Message
     @action(detail=True, methods=["delete"], url_path="group-messages")
-    @permission_classes([IsAuthenticated])
     def delete_group_message(self, request, id):
+        self.check_group_message_author(id)
+
         try:
             ChatServices.delete_group_message(message_id=id)
             return Response(
@@ -479,8 +487,9 @@ class ChatViewSet(viewsets.ModelViewSet):
 
     # PATCH Group Message
     @action(detail=True, methods=["patch"], url_path="group-messages")
-    @permission_classes([IsAuthenticated])
     def update_group_message(self, request, id):
+        self.check_group_message_author(id)
+
         try:
             content = request.data.get("content")
             ChatServices.update_group_message(message_id=id, content=content)
@@ -506,16 +515,10 @@ class ChatViewSet(viewsets.ModelViewSet):
             )
 
 
-class MessageViewSet(viewsets.ModelViewSet):
+class MessageViewSet(ChatAccessMixin, viewsets.ModelViewSet):
     # POST (Create) message
     @action(detail=False, methods=["post"], url_path="messages")
     def create_message_request(self, request):
-        if not request.user.is_authenticated:
-            return Response(
-                {"error": "Not authenticated"},
-                status=status.HTTP_401_UNAUTHORIZED,
-            )
-
         serializer = MessageSerializer(data=request.data)
 
         if not serializer.is_valid():
@@ -528,6 +531,8 @@ class MessageViewSet(viewsets.ModelViewSet):
             )
 
         validated_data = serializer.validated_data
+        self.check_chat_participant(validated_data["chat"].id)
+
         created_message_data = CreateMessageData(
             user_id=request.user.id,
             chat_id=validated_data["chat"].id,
@@ -559,8 +564,8 @@ class MessageViewSet(viewsets.ModelViewSet):
 
     # DELETE message
     @action(detail=True, methods=["delete"], url_path="messages")
-    @permission_classes([IsAuthenticated])
     def delete_message_request(self, request, id):
+        self.check_message_author(id)
         message_id = id
 
         try:
@@ -585,14 +590,8 @@ class MessageViewSet(viewsets.ModelViewSet):
 
     # PATCH (uppdate) message
     @action(detail=True, methods=["patch"], url_path="messages")
-    @permission_classes([IsAuthenticated])
     def update_message_request(self, request, id):
-        if not request.user.is_authenticated:
-            return Response(
-                {"error": "Not authenticated"},
-                status=status.HTTP_401_UNAUTHORIZED,
-            )
-
+        self.check_message_author(id)
         message_id = id
 
         # Use a serializer to check if the data is valid
@@ -640,6 +639,7 @@ class MessageViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["patch"])
     def update_status(self, request, id):
+        self.check_message_participant(id)
         message = MessageServices.get_message(id)
 
         serializer = MessageStatusSerializer(data=request.data)
@@ -677,6 +677,8 @@ class MessageViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["patch"], url_path="reaction")
     def toggle_reaction_on_message(self, request, id):
+        self.check_message_participant(id)
+
         if error := PostViewSet._reaction_request_error(request):
             return error
 
