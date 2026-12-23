@@ -31,6 +31,8 @@ class TagViewSetTests(TestCase):
         self.user5 = User.objects.create(email="user5@test.com")
         self.user5.tags.add(self.tag_svelte)
 
+        self.client.force_login(self.user1)
+
     def test_single_tag_returns_correct_users(self):
         url = reverse("users-list")
 
