@@ -4,7 +4,7 @@ from urllib.parse import urlparse, urljoin
 import requests
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.forms import ValidationError
 import typing
 
@@ -22,6 +22,9 @@ from .types import (
 from .daos import PostDao, PostImageDao, CommentDao, ReportedPostDao, ReactionDao
 from users.models import User
 from .profanity import _CENSOR_RE
+
+from mentions.services import MentionServices
+from mentions.types import CreateMentionData
 
 logger = logging.getLogger(__name__)
 
@@ -151,6 +154,14 @@ class PostServices:
         if create_post_data.images:
             PostImageDao.create_images(post.id, create_post_data.images)
 
+        # Add mentions
+        if create_post_data.has_mentions:
+            create_mention_data = CreateMentionData(
+                post_id=post.id,
+                mentioned_user_ids=create_post_data.mentioned_user_ids,
+            )
+            MentionServices.create_mentions(create_mention_data)
+
         return post
 
     @staticmethod
@@ -163,9 +174,31 @@ class PostServices:
         # Validate tags for the post
         PostServices._validate_tags(update_post_data.tags)
 
-        post = PostDao.update_post(id=id, post_data=update_post_data)
+        with transaction.atomic():
+            has_mentions = PostDao.get_has_mentions(post_id=id)
 
-        return post
+            # Create cases for updating mentions
+            # Case 1: If the post does not have mentions and the update data
+            # does not have mentions, update the post without changing mentions.
+            # Case 2: If the post does not have mentions but the update data has
+            # mentions, update the post and set the mentions.
+            # Case 3: If the post has mentions but the update data does not have
+            # mentions, update the post and delete the mentions.
+            # Case 4: If the post does have mentions and the update data has
+            # mentions, update the post and set the mentions.
+            if update_post_data.has_mentions:
+                MentionServices.set_mentions(
+                    CreateMentionData(
+                        post_id=id,
+                        mentioned_user_ids=update_post_data.mentioned_user_ids,
+                    )
+                )
+            elif has_mentions:
+                MentionServices.delete_all_mentions(post_id=id)
+
+            post = PostDao.update_post(id=id, post_data=update_post_data)
+
+            return post
 
     @staticmethod
     def add_post_images(post_id: int, images: list, requesting_user_id: int) -> list:

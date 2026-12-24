@@ -1,4 +1,4 @@
-from django.test import SimpleTestCase
+from django.test import TestCase
 from unittest.mock import patch
 from types import SimpleNamespace
 
@@ -8,7 +8,7 @@ from posts.services import PostServices
 from posts.types import CreatePostData, UpdatePostData
 
 
-class PostServicesMaskingTests(SimpleTestCase):
+class PostServicesMaskingTests(TestCase):
     @patch("posts.services.PostDao.get_all_posts")
     def test_get_all_posts(self, mock_get_all):
         mock_get_all.return_value = ([SimpleNamespace(content="shit happens")], 1)
@@ -43,9 +43,13 @@ class PostServicesMaskingTests(SimpleTestCase):
         # Service now returns RAW content
         self.assertEqual(post.content, "damn this bug")
 
+    @patch("posts.services.MentionServices.delete_all_mentions")
     @patch("posts.services.User.objects.get")
     @patch("posts.services.PostDao.update_post")
-    def test_update_post(self, mock_update, mock_user_get):
+    @patch("posts.services.PostDao.get_has_mentions", return_value=False)
+    def test_update_post(
+        self, mock_get_has_mentions, mock_update, mock_user_get, mock_delete_mentions
+    ):
         mock_update.return_value = SimpleNamespace(content="you BITCH!")
         mock_user_get.return_value = SimpleNamespace(is_staff=False)
 

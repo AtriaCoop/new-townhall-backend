@@ -18,16 +18,18 @@ from .types import (
 class PostDao:
 
     def get_post(id: int) -> typing.Optional[Post]:
-        return Post.objects.prefetch_related("tags", "images").get(id=id)
+        return Post.objects.prefetch_related(
+            "tags", "images", "mentions__mentioned_user"
+        ).get(id=id)
 
     def get_all_posts(
         offset: int, limit: int, tag_names: list[str] | None = None
     ) -> tuple[typing.List[Post], int]:
         """Return recent posts paginated with total count,
         optionally filtered by tags."""
-        qs = Post.objects.prefetch_related("tags", "images").order_by(
-            "-pinned", "-created_at"
-        )
+        qs = Post.objects.prefetch_related(
+            "tags", "images", "mentions__mentioned_user"
+        ).order_by("-pinned", "-created_at")
         if tag_names:
             qs = qs.filter(tags__name__in=tag_names).distinct()
         total_count = qs.count()
@@ -43,6 +45,13 @@ class PostDao:
         )
         return [{"name": t.name, "count": t.post_count} for t in tags]
 
+    def get_has_mentions(post_id: int) -> bool:
+        try:
+            post = Post.objects.get(id=post_id)
+            return post.has_mentions
+        except Post.DoesNotExist:
+            raise ValidationError(f"Post with ID {post_id} does not exist.")
+
     def create_post(
         post_data: CreatePostData, link_preview: dict | None = None
     ) -> Post:
@@ -53,6 +62,7 @@ class PostDao:
             pinned=post_data.pinned,
             anonymous=post_data.anonymous,
             link_preview=link_preview,
+            has_mentions=post_data.has_mentions,
         )
 
         tag_objects = PostDao._create_tag_objects(post_data.tags)
@@ -72,8 +82,12 @@ class PostDao:
         if post_data.pinned is not None:
             post.pinned = post_data.pinned
 
-        tag_objects = PostDao._create_tag_objects(post_data.tags)
-        post.tags.set(tag_objects)
+        if post_data.tags is not None:
+            tag_objects = PostDao._create_tag_objects(post_data.tags)
+            post.tags.set(tag_objects)
+
+        if post_data.has_mentions is not None:
+            post.has_mentions = post_data.has_mentions
 
         post.save()
 

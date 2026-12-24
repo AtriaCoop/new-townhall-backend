@@ -17,6 +17,7 @@ class Post(models.Model):
     tags = models.ManyToManyField(Tag, blank=True, related_name="posts")
     anonymous = models.BooleanField(default=False)
     link_preview = models.JSONField(null=True, blank=True)
+    has_mentions = models.BooleanField(default=False)
 
     def __str__(self):
         return str(self.id)
