@@ -158,9 +158,7 @@ class PostServices:
         if create_post_data.has_mentions:
             create_mention_data = CreateMentionData(
                 post_id=post.id,
-                mentioned_user_ids=[
-                    user.id for user in create_post_data.mentioned_user_ids
-                ],
+                mentioned_user_ids=create_post_data.mentioned_user_ids,
             )
             MentionServices.create_mentions(create_mention_data)
 

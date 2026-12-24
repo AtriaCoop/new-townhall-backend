@@ -15,7 +15,7 @@ class TestPostMentions(TestCase):
             user_id=author.id,
             content="Hello @mentioned",
             created_at=timezone.now(),
-            mentioned_user_ids=[mentioned_user],
+            mentioned_user_ids=[mentioned_user.id],
             has_mentions=True,
         )
 
