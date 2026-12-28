@@ -48,6 +48,12 @@ class MessageSerializer(serializers.ModelSerializer):
     chat_id = serializers.PrimaryKeyRelatedField(
         many=False, queryset=Chat.objects.all(), source="chat"
     )
+    reply_to_message_id = serializers.PrimaryKeyRelatedField(
+        queryset=Message.objects.all(),
+        source="reply_to",
+        required=False,
+        allow_null=True,
+    )
 
     content = serializers.CharField(required=True, allow_blank=False)
     image_content = serializers.ImageField(required=False, allow_null=True)
@@ -61,6 +67,7 @@ class MessageSerializer(serializers.ModelSerializer):
             "user_id",
             "chat",
             "chat_id",
+            "reply_to_message_id",
             "content",
             "image_content",
             "sent_at",
@@ -68,6 +75,19 @@ class MessageSerializer(serializers.ModelSerializer):
             "status",
         ]
         read_only_fields = ["id", "reactions"]
+
+    def validate(self, attrs):
+        reply_to = attrs.get("reply_to")
+        chat = attrs.get("chat")
+        if reply_to and chat and reply_to.chat_id != chat.id:
+            raise serializers.ValidationError(
+                {
+                    "reply_to_message_id": (
+                        "The reply target must be a message in the same chat."
+                    )
+                }
+            )
+        return attrs
 
     def get_reactions(self, obj):
         reactions_by_type = {}
@@ -113,7 +133,19 @@ class MessageStatusSerializer(serializers.Serializer):
 class GroupMessageSerializer(serializers.ModelSerializer):
     user = UserMiniSerializer(read_only=True)
     image = serializers.ImageField(required=False, allow_null=True)
+    reply_to_group_message_id = serializers.IntegerField(
+        source="reply_to_id",
+        read_only=True,
+    )
 
     class Meta:
         model = GroupMessage
-        fields = ["id", "user", "group_name", "content", "image", "sent_at"]
+        fields = [
+            "id",
+            "user",
+            "group_name",
+            "reply_to_group_message_id",
+            "content",
+            "image",
+            "sent_at",
+        ]
