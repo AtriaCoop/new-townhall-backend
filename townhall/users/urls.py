@@ -2,6 +2,7 @@ from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 from debug_toolbar.toolbar import debug_toolbar_urls
+from rest_framework.permissions import IsAuthenticated
 
 from rest_framework.routers import DefaultRouter
 from .views import (
@@ -19,7 +20,7 @@ from .views import (
     resend_verification,
     deactivate_account,
     reactivate_account,
-    export_user_data
+    export_user_data,
 )
 
 router = DefaultRouter()
@@ -83,6 +84,14 @@ urlpatterns = [
         "user/report/<int:report_id>/",
         ReportViewSet.as_view({"get": "get_report"}),
         name="report_id",
+    ),
+    path(
+        "user/tag/",
+        TagViewSet.as_view(
+            {"post": "create_tag_request"},
+            permission_classes=[IsAuthenticated],
+        ),
+        name="tag",
     ),
     path("", include(router.urls)),  # <-- Make sure this is here
 ] + debug_toolbar_urls()

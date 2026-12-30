@@ -28,6 +28,7 @@ from .types import (
     UpdateUserData,
     FilterUserData,
     CreateReportData,
+    CreateTagData,
 )
 from .serializers import (
     UserSerializer,
@@ -36,8 +37,9 @@ from .serializers import (
     UpdateUserSerializer,
     TagSerializer,
     ReportSerializer,
+    CreateTagSerializer,
 )
-from .services import UserServices, ReportServices
+from .services import UserServices, ReportServices, TagServices
 from sendgrid import SendGridAPIClient
 from sendgrid.helpers.mail import Mail
 
@@ -1162,6 +1164,44 @@ class TagViewSet(viewsets.ModelViewSet):
         tags = UserServices.get_all_tags()
         serializer = self.get_serializer(tags, many=True)
         return Response(serializer.data)
+
+    @action(
+        detail=False,
+        methods=["post"],
+        url_path="tag",
+        permission_classes=[IsAuthenticated],
+    )
+    def create_tag_request(self, request):
+        serializer = CreateTagSerializer(data=request.data)
+
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        create_tag_data = CreateTagData(name=serializer.validated_data.get("name"))
+
+        try:
+            tag = TagServices.create_or_get_tag(create_tag_data)
+
+            response_serializer = TagSerializer(tag)
+
+            return Response(
+                {
+                    "message": "Tag Gotten or Created Successfully",
+                    "success": True,
+                    "data": response_serializer.data,
+                },
+                status=status.HTTP_200_OK,
+            )
+        except ValidationError as e:
+            return Response(
+                {"message": str(e)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        except Exception:
+            return Response(
+                {"message": "Internal server error"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
 
 
 class ReportViewSet(viewsets.ModelViewSet):
