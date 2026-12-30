@@ -2,6 +2,7 @@ from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 from debug_toolbar.toolbar import debug_toolbar_urls
+from rest_framework.permissions import IsAuthenticated
 
 from rest_framework.routers import DefaultRouter
 from .views import (
@@ -86,7 +87,10 @@ urlpatterns = [
     ),
     path(
         "user/tag/",
-        TagViewSet.as_view({"post": "create_tag_request"}),
+        TagViewSet.as_view(
+            {"post": "create_tag_request"},
+            permission_classes=[IsAuthenticated],
+        ),
         name="tag",
     ),
     path("", include(router.urls)),  # <-- Make sure this is here

@@ -37,6 +37,7 @@ from .serializers import (
     UpdateUserSerializer,
     TagSerializer,
     ReportSerializer,
+    CreateTagSerializer,
 )
 from .services import UserServices, ReportServices, TagServices
 from sendgrid import SendGridAPIClient
@@ -1171,14 +1172,12 @@ class TagViewSet(viewsets.ModelViewSet):
         permission_classes=[IsAuthenticated],
     )
     def create_tag_request(self, request):
-        serializer = TagSerializer(data=request.data)
+        serializer = CreateTagSerializer(data=request.data)
 
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-        validated_data = serializer.validated_data
-
-        create_tag_data = CreateTagData(name=validated_data.get("name"))
+        create_tag_data = CreateTagData(name=serializer.validated_data.get("name"))
 
         try:
             tag = TagServices.create_or_get_tag(create_tag_data)
@@ -1195,16 +1194,12 @@ class TagViewSet(viewsets.ModelViewSet):
             )
         except ValidationError as e:
             return Response(
-                {
-                    "message": str(e),
-                },
+                {"message": str(e)},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         except Exception:
             return Response(
-                {
-                    "message": "Internal server error",
-                },
+                {"message": "Internal server error"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
